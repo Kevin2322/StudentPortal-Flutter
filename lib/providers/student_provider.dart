@@ -372,4 +372,66 @@ class StudentProvider extends ChangeNotifier {
       return false;
     }
   }
+
+  Future<bool> deleteStudent(int studentId) async {
+    final result = await updateStudent(studentId, {
+      "is_active": false,
+    });
+    if (result != null && result['Table'] != null) {
+      final Map<String, dynamic> kudoData = Map<String, dynamic>.from(result['Table']);
+      kudoData['isactive'] = false;
+      kudoData['is_active'] = false;
+      await updateStudentKudo(studentId, kudoData);
+      return true;
+    }
+    return result != null;
+  }
+
+  Future<bool> reactivateStudent(int studentId) async {
+    final result = await updateStudent(studentId, {
+      "is_active": true,
+    });
+    if (result != null && result['Table'] != null) {
+      final Map<String, dynamic> kudoData = Map<String, dynamic>.from(result['Table']);
+      kudoData['isactive'] = true;
+      kudoData['is_active'] = true;
+      await updateStudentKudo(studentId, kudoData);
+      return true;
+    }
+    return result != null;
+  }
+
+  Future<Map<String, dynamic>> checkMobileNumber(String mobileNumber) async {
+    try {
+      final response = await http.get(
+        Uri.parse('${ApiConstants.authBaseUrl}/student/check-mobile/$mobileNumber'),
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      ).timeout(const Duration(seconds: 10));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return {
+          "success": data['success'] ?? false,
+          "message": data['message'] ?? 'Mobile number is available',
+        };
+      } else {
+        String errorMsg = 'Failed to check mobile number';
+        try {
+          final data = jsonDecode(response.body);
+          errorMsg = data['message'] ?? errorMsg;
+        } catch (_) {}
+        return {
+          "success": false,
+          "message": errorMsg,
+        };
+      }
+    } catch (e) {
+      return {
+        "success": false,
+        "message": 'Network error: $e',
+      };
+    }
+  }
 }
