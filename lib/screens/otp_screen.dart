@@ -396,7 +396,8 @@ class _OtpScreenState extends State<OtpScreen> {
                                                           widget.mobileNumber,
                                                           _otpController.text,
                                                         );
-                                                if (success && mounted) {
+                                                if (!mounted) return;
+                                                if (success) {
                                                   Navigator.pushAndRemoveUntil(
                                                     context,
                                                     MaterialPageRoute(
@@ -405,7 +406,53 @@ class _OtpScreenState extends State<OtpScreen> {
                                                     ),
                                                     (route) => false,
                                                   );
+                                                } else {
+                                                  final errorMsg =
+                                                      authProvider
+                                                          .errorMessage ??
+                                                      'Invalid OTP. Please try again.';
+                                                  ScaffoldMessenger.of(
+                                                    context,
+                                                  ).showSnackBar(
+                                                    SnackBar(
+                                                      content: Text(errorMsg),
+                                                      backgroundColor:
+                                                          Colors.redAccent,
+                                                      behavior:
+                                                          SnackBarBehavior
+                                                              .floating,
+                                                      shape:
+                                                          RoundedRectangleBorder(
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                                      12,
+                                                                    ),
+                                                          ),
+                                                    ),
+                                                  );
                                                 }
+                                              } else {
+                                                ScaffoldMessenger.of(
+                                                  context,
+                                                ).showSnackBar(
+                                                  SnackBar(
+                                                    content: const Text(
+                                                      'Please enter a complete 6-digit OTP.',
+                                                    ),
+                                                    backgroundColor:
+                                                        Colors.orange,
+                                                    behavior:
+                                                        SnackBarBehavior
+                                                            .floating,
+                                                    shape:
+                                                        RoundedRectangleBorder(
+                                                          borderRadius:
+                                                              BorderRadius
+                                                                  .circular(12),
+                                                        ),
+                                                  ),
+                                                );
                                               }
                                             },
                                       style: ElevatedButton.styleFrom(
