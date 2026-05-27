@@ -784,14 +784,14 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 _AadharFormatter(),
                               ],
                               validator: (v) {
-                                if (v == null || v.isEmpty) return 'Required';
+                                if (v == null || v.isEmpty) return null;
                                 if (v.replaceAll('-', '').length < 12) {
                                   return 'Enter 12 digits';
                                 }
                                 return null;
                               },
                             ),
-                            isRequired: true,
+                            isRequired: false,
                           ),
                         ],
                       ),
@@ -810,7 +810,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                               'example@domain.com',
                               keyboardType: TextInputType.emailAddress,
                               validator: (v) {
-                                if (v == null || v.isEmpty) return 'Required';
+                                if (v == null || v.isEmpty) return null;
                                 if (!RegExp(
                                   r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
                                 ).hasMatch(v)) {
@@ -819,7 +819,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 return null;
                               },
                             ),
-                            isRequired: true,
+                            isRequired: false,
                           ),
                           const SizedBox(height: 16),
                           _buildFieldLabelWrapper(
@@ -861,8 +861,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                   getTitle: (id) => provider.countries
                                       .firstWhere((c) => c.id == id)
                                       .name,
-                                  validator: (v) =>
-                                      v == null ? 'Required' : null,
+                                  validator: (v) => null,
                                   onChanged: (val) {
                                     setState(() {
                                       _selectedCountryId = val;
@@ -877,7 +876,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                   },
                                   hint: 'Select Country',
                                 ),
-                                isRequired: true,
+                                isRequired: false,
                               );
                             },
                           ),
@@ -894,8 +893,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                   getTitle: (id) => provider.states
                                       .firstWhere((s) => s.id == id)
                                       .name,
-                                  validator: (v) =>
-                                      v == null ? 'Required' : null,
+                                  validator: (v) => null,
                                   onChanged: (val) {
                                     setState(() {
                                       _selectedStateId = val;
@@ -909,7 +907,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                   },
                                   hint: 'Select State',
                                 ),
-                                isRequired: true,
+                                isRequired: false,
                               );
                             },
                           ),
@@ -929,8 +927,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                         getTitle: (id) => provider.districts
                                             .firstWhere((d) => d.id == id)
                                             .name,
-                                        validator: (v) =>
-                                            v == null ? 'Required' : null,
+                                        validator: (v) => null,
                                         onChanged: (val) {
                                           setState(() {
                                             _selectedDistrictId = val;
@@ -944,7 +941,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                         },
                                         hint: 'Select District',
                                       ),
-                                      isRequired: true,
+                                      isRequired: false,
                                     );
                                   },
                                 ),
@@ -963,8 +960,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                         getTitle: (id) => provider.cities
                                             .firstWhere((c) => c.id == id)
                                             .name,
-                                        validator: (v) =>
-                                            v == null ? 'Required' : null,
+                                        validator: (v) => null,
                                         onChanged: (val) {
                                           setState(() {
                                             _selectedCityId = val;
@@ -975,7 +971,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                         },
                                         hint: 'Select City',
                                       ),
-                                      isRequired: true,
+                                      isRequired: false,
                                     );
                                   },
                                 ),
@@ -994,12 +990,12 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 LengthLimitingTextInputFormatter(6),
                               ],
                               validator: (v) {
-                                if (v == null || v.isEmpty) return 'Required';
+                                if (v == null || v.isEmpty) return null;
                                 if (v.length < 6) return 'Enter 6 digits';
                                 return null;
                               },
                             ),
-                            isRequired: true,
+                            isRequired: false,
                           ),
                           const SizedBox(height: 16),
                           _buildFieldLabelWrapper(
@@ -1008,10 +1004,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                               _addressController,
                               'Street name, Area, House no.',
                               maxLines: 2,
-                              validator: (v) =>
-                                  v == null || v.isEmpty ? 'Required' : null,
+                              validator: (v) => null,
                             ),
-                            isRequired: true,
+                            isRequired: false,
                           ),
                         ],
                       ),
@@ -1025,10 +1020,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                             _buildModernTextField(
                               _fatherNameController,
                               'Full Name',
-                              validator: (v) =>
-                                  v == null || v.isEmpty ? 'Required' : null,
+                              validator: (v) => null,
                             ),
-                            isRequired: true,
+                            isRequired: false,
                           ),
                           const SizedBox(height: 16),
                           _buildFieldLabelWrapper(
@@ -1036,10 +1030,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                             _buildModernTextField(
                               _motherNameController,
                               'Full Name',
-                              validator: (v) =>
-                                  v == null || v.isEmpty ? 'Required' : null,
+                              validator: (v) => null,
                             ),
-                            isRequired: true,
+                            isRequired: false,
                           ),
                           const SizedBox(height: 16),
                           _buildFieldLabelWrapper(
@@ -1053,7 +1046,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 LengthLimitingTextInputFormatter(10),
                               ],
                               validator: (v) {
-                                if (v == null || v.isEmpty) return 'Required';
+                                if (v == null || v.isEmpty) return null;
                                 if (v.length < 10) return 'Enter 10 digits';
                                 if (!RegExp(r'^[6-9]').hasMatch(v)) {
                                   return 'Enter valid mobile no';
@@ -1061,7 +1054,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 return null;
                               },
                             ),
-                            isRequired: true,
+                            isRequired: false,
                           ),
                         ],
                       ),
@@ -1515,11 +1508,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     return FormField<Uint8List?>(
       initialValue: _pickedImageBytes,
       validator: (val) {
-        if (widget.student != null &&
-            widget.student!.studentProfileImage.isNotEmpty) {
-          return null;
-        }
-        return val == null ? 'Profile image is required' : null;
+        return null;
       },
       builder: (state) {
         return Column(
