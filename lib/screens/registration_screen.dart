@@ -1240,14 +1240,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                   const TextInputType.numberWithOptions(
                                     decimal: true,
                                   ),
-                              validator: (v) {
-                                if (v == null || v.isEmpty) {
-                                  return 'Enter height & weight';
-                                }
-                                return null;
-                              },
                             ),
-                            isRequired: true,
                           ),
                           const SizedBox(height: 16),
                           _buildFieldLabelWrapper(
