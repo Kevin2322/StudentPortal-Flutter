@@ -414,7 +414,11 @@ class StudentProvider extends ChangeNotifier {
         final data = jsonDecode(response.body);
         return {
           "success": data['success'] ?? false,
-          "message": data['message'] ?? 'Mobile number is available',
+          "exists": data['exists'] ?? false,
+          "isMultiple": data['isMultiple'] ?? false,
+          "count": data['count'] ?? 0,
+          "students": data['students'] ?? [],
+          "message": data['message'] ?? 'Mobile number check successful',
         };
       } else {
         String errorMsg = 'Failed to check mobile number';
@@ -424,12 +428,18 @@ class StudentProvider extends ChangeNotifier {
         } catch (_) {}
         return {
           "success": false,
+          "exists": false,
+          "isMultiple": false,
+          "students": [],
           "message": errorMsg,
         };
       }
     } catch (e) {
       return {
         "success": false,
+        "exists": false,
+        "isMultiple": false,
+        "students": [],
         "message": 'Network error: $e',
       };
     }

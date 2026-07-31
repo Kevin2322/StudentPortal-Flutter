@@ -304,8 +304,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: AppColors.deepAccent
-                                          .withOpacity(0.3),
+                                      color: AppColors.deepAccent.withOpacity(
+                                        0.3,
+                                      ),
                                       blurRadius: 15,
                                       offset: const Offset(0, 8),
                                     ),
@@ -319,9 +320,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     backgroundColor: Colors.transparent,
                                     shadowColor: Colors.transparent,
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        25,
-                                      ),
+                                      borderRadius: BorderRadius.circular(25),
                                     ),
                                   ),
                                   child: _isMainLoading
@@ -341,9 +340,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                                 letterSpacing: 1.5,
                                               ),
                                             ),
-                                            SizedBox(
-                                              width: 8 * scaleFactor,
-                                            ),
+                                            SizedBox(width: 8 * scaleFactor),
                                             Icon(
                                               Icons.arrow_forward_rounded,
                                               color: Colors.white,
@@ -461,7 +458,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _showReactivateDialog() async {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    final studentProvider = Provider.of<StudentProvider>(context, listen: false);
+    final studentProvider = Provider.of<StudentProvider>(
+      context,
+      listen: false,
+    );
     final scaffoldMessenger = ScaffoldMessenger.of(context);
 
     bool otpSent = false;
@@ -503,11 +503,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: (otpSent ? Colors.green : Colors.amber).withOpacity(0.1),
+                        color: (otpSent ? Colors.green : Colors.amber)
+                            .withOpacity(0.1),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
-                        otpSent ? Icons.vpn_key_rounded : Icons.warning_amber_rounded,
+                        otpSent
+                            ? Icons.vpn_key_rounded
+                            : Icons.warning_amber_rounded,
                         color: otpSent ? Colors.green : Colors.amber,
                         size: 40,
                       ),
@@ -535,7 +538,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         height: 1.5,
                       ),
                     ),
-                    
+
                     if (otpSent) ...[
                       const SizedBox(height: 20),
                       // OTP Input Box
@@ -545,7 +548,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           color: AppColors.fieldBg,
                           borderRadius: BorderRadius.circular(15),
                           border: Border.all(
-                            color: dialogError != null ? Colors.red : AppColors.fieldBorder,
+                            color: dialogError != null
+                                ? Colors.red
+                                : AppColors.fieldBorder,
                             width: 1.5,
                           ),
                         ),
@@ -596,7 +601,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ],
 
                     const SizedBox(height: 24),
-                    
+
                     // Dialog Actions
                     Row(
                       children: [
@@ -660,29 +665,37 @@ class _LoginScreenState extends State<LoginScreen> {
                                           dialogError = null;
                                         });
 
-                                        final success = await authProvider.sendOtp(_mobileController.text);
+                                        final success = await authProvider
+                                            .sendOtp(_mobileController.text);
 
                                         setState(() {
                                           isSending = false;
                                         });
 
-                                        if (success) {
+                                        if (success['success'] == true) {
                                           setState(() {
                                             otpSent = true;
                                           });
                                           scaffoldMessenger.showSnackBar(
                                             SnackBar(
-                                              content: Text('OTP sent to ${_mobileController.text}'),
-                                              backgroundColor: AppColors.success,
-                                              behavior: SnackBarBehavior.floating,
+                                              content: Text(
+                                                'OTP sent to ${_mobileController.text}',
+                                              ),
+                                              backgroundColor:
+                                                  AppColors.success,
+                                              behavior:
+                                                  SnackBarBehavior.floating,
                                               shape: RoundedRectangleBorder(
-                                                borderRadius: BorderRadius.circular(12),
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
                                               ),
                                             ),
                                           );
                                         } else {
                                           setState(() {
-                                            dialogError = authProvider.errorMessage ?? 'Failed to send OTP';
+                                            dialogError =
+                                                authProvider.errorMessage ??
+                                                'Failed to send OTP';
                                           });
                                         }
                                       } else {
@@ -699,54 +712,79 @@ class _LoginScreenState extends State<LoginScreen> {
                                           dialogError = null;
                                         });
 
-                                        final successVerify = await authProvider.verifyOtp(
-                                          _mobileController.text,
-                                          otpController.text,
-                                        );
+                                        final successVerify = await authProvider
+                                            .verifyOtp(
+                                              _mobileController.text,
+                                              otpController.text,
+                                            );
 
                                         if (successVerify) {
                                           // Get student ID
-                                          final prefs = await SharedPreferences.getInstance();
-                                          final studentIdStr = prefs.getString('studentId');
-                                          final studentId = int.tryParse(studentIdStr ?? '');
+                                          final prefs =
+                                              await SharedPreferences.getInstance();
+                                          final studentIdStr = prefs.getString(
+                                            'studentId',
+                                          );
+                                          final studentId = int.tryParse(
+                                            studentIdStr ?? '',
+                                          );
 
                                           if (studentId != null) {
-                                            final successReact = await studentProvider.reactivateStudent(studentId);
+                                            final successReact =
+                                                await studentProvider
+                                                    .reactivateStudent(
+                                                      studentId,
+                                                    );
 
                                             if (successReact) {
                                               // Reactivation succeeded! Clear local auth state to remain on Login
                                               await authProvider.logout();
 
                                               if (dialogContext.mounted) {
-                                                Navigator.pop(dialogContext); // Close dialog
+                                                Navigator.pop(
+                                                  dialogContext,
+                                                ); // Close dialog
                                               }
 
                                               scaffoldMessenger.showSnackBar(
                                                 SnackBar(
-                                                  content: const Text('Account reactivated successfully! Please sign in.'),
-                                                  backgroundColor: AppColors.success,
-                                                  behavior: SnackBarBehavior.floating,
+                                                  content: const Text(
+                                                    'Account reactivated successfully! Please sign in.',
+                                                  ),
+                                                  backgroundColor:
+                                                      AppColors.success,
+                                                  behavior:
+                                                      SnackBarBehavior.floating,
                                                   shape: RoundedRectangleBorder(
-                                                    borderRadius: BorderRadius.circular(12),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          12,
+                                                        ),
                                                   ),
                                                 ),
                                               );
                                             } else {
                                               setState(() {
                                                 isVerifying = false;
-                                                dialogError = studentProvider.errorMessage ?? 'Failed to reactivate account';
+                                                dialogError =
+                                                    studentProvider
+                                                        .errorMessage ??
+                                                    'Failed to reactivate account';
                                               });
                                             }
                                           } else {
                                             setState(() {
                                               isVerifying = false;
-                                              dialogError = 'Failed to retrieve student ID';
+                                              dialogError =
+                                                  'Failed to retrieve student ID';
                                             });
                                           }
                                         } else {
                                           setState(() {
                                             isVerifying = false;
-                                            dialogError = authProvider.errorMessage ?? 'Invalid OTP';
+                                            dialogError =
+                                                authProvider.errorMessage ??
+                                                'Invalid OTP';
                                           });
                                         }
                                       }
@@ -754,7 +792,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.transparent,
                                 shadowColor: Colors.transparent,
-                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(25),
                                 ),
@@ -792,6 +832,208 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  int? _parseStudentId(dynamic val) {
+    if (val == null) return null;
+    if (val is int) return val;
+    if (val is String) return int.tryParse(val);
+    return int.tryParse(val.toString());
+  }
+
+  Future<void> _showStudentSelectionSheet(List<dynamic> students) async {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext sheetContext) {
+        return Container(
+          padding: const EdgeInsets.all(24),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(32),
+              topRight: Radius.circular(32),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.deepAccent.withOpacity(0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.people_outline_rounded,
+                      color: AppColors.deepAccent,
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'SELECT PROFILE',
+                          style: AppFonts.main(
+                            color: AppColors.textDark,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Multiple profiles found for ${_mobileController.text}. Select who is signing in:',
+                          style: AppFonts.main(
+                            color: AppColors.textGrey,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: students.length,
+                  separatorBuilder: (context, index) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    final student = students[index];
+                    final studentId = _parseStudentId(student['studentId']);
+                    final name = student['student_full_name'] ?? 'Student #${studentId ?? index + 1}';
+                    final email = student['email'] ?? '';
+                    final profileImg = student['student_profile_image'];
+
+                    return Container(
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade50,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: Colors.black.withOpacity(0.08)),
+                      ),
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        leading: CircleAvatar(
+                          radius: 24,
+                          backgroundColor: AppColors.deepAccent.withOpacity(0.2),
+                          backgroundImage: (profileImg != null && profileImg.toString().startsWith('http'))
+                              ? NetworkImage(profileImg.toString())
+                              : null,
+                          child: (profileImg == null || !profileImg.toString().startsWith('http'))
+                              ? Text(
+                                  name.isNotEmpty ? name[0].toUpperCase() : 'S',
+                                  style: AppFonts.main(
+                                    color: AppColors.deepAccent,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 18,
+                                  ),
+                                )
+                              : null,
+                        ),
+                        title: Text(
+                          name,
+                          style: AppFonts.main(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.black,
+                          ),
+                        ),
+                        subtitle: email.isNotEmpty
+                            ? Text(
+                                email,
+                                style: AppFonts.main(
+                                  fontSize: 12,
+                                  color: Colors.black54,
+                                ),
+                              )
+                            : null,
+                        trailing: const Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          size: 16,
+                          color: AppColors.deepAccent,
+                        ),
+                        onTap: () async {
+                          Navigator.pop(sheetContext);
+
+                          setState(() {
+                            _isMainLoading = true;
+                          });
+
+                          final res = await authProvider.sendOtp(_mobileController.text, studentId: studentId);
+
+                          setState(() {
+                            _isMainLoading = false;
+                          });
+
+                          if (res['success'] == true) {
+                            scaffoldMessenger.showSnackBar(
+                              SnackBar(
+                                content: Text('OTP sent for $name'),
+                                backgroundColor: AppColors.success,
+                                behavior: SnackBarBehavior.floating,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            );
+                            if (mounted) {
+                              navigator.push(
+                                MaterialPageRoute(
+                                  builder: (context) => OtpScreen(
+                                    mobileNumber: _mobileController.text,
+                                    studentId: studentId,
+                                  ),
+                                ),
+                              );
+                            }
+                          } else {
+                            scaffoldMessenger.showSnackBar(
+                              SnackBar(
+                                content: Text(res['message'] ?? 'Failed to send OTP'),
+                                backgroundColor: AppColors.error,
+                                behavior: SnackBarBehavior.floating,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _handleLogin() async {
     if (_mobileController.text.isNotEmpty) {
       if (_mobileController.text.length < 10) {
@@ -813,12 +1055,17 @@ class _LoginScreenState extends State<LoginScreen> {
       });
 
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
-      final studentProvider = Provider.of<StudentProvider>(context, listen: false);
+      final studentProvider = Provider.of<StudentProvider>(
+        context,
+        listen: false,
+      );
       final scaffoldMessenger = ScaffoldMessenger.of(context);
       final navigator = Navigator.of(context);
 
       try {
-        final checkResult = await studentProvider.checkMobileNumber(_mobileController.text);
+        final checkResult = await studentProvider.checkMobileNumber(
+          _mobileController.text,
+        );
 
         if (checkResult['success'] == true) {
           // Account deactivated! Show confirmation popup
@@ -829,43 +1076,59 @@ class _LoginScreenState extends State<LoginScreen> {
             _showReactivateDialog();
           }
         } else {
-          // Normal flow - send OTP
-          final success = await authProvider.sendOtp(_mobileController.text);
+          final students = checkResult['students'] as List<dynamic>? ?? [];
+          final bool isMultiple = checkResult['isMultiple'] == true || students.length > 1;
 
-          setState(() {
-            _isMainLoading = false;
-          });
-
-          if (success) {
-            scaffoldMessenger.showSnackBar(
-              SnackBar(
-                content: Text('OTP sent to ${_mobileController.text}'),
-                backgroundColor: AppColors.success,
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            );
+          if (isMultiple) {
+            setState(() {
+              _isMainLoading = false;
+            });
             if (mounted) {
-              navigator.push(
-                MaterialPageRoute(
-                  builder: (context) =>
-                      OtpScreen(mobileNumber: _mobileController.text),
+              _showStudentSelectionSheet(students);
+            }
+          } else {
+            final int? singleStudentId = students.isNotEmpty ? _parseStudentId(students.first['studentId']) : null;
+            final success = await authProvider.sendOtp(_mobileController.text, studentId: singleStudentId);
+
+            setState(() {
+              _isMainLoading = false;
+            });
+
+            if (success['success'] == true) {
+              scaffoldMessenger.showSnackBar(
+                SnackBar(
+                  content: Text('OTP sent to ${_mobileController.text}'),
+                  backgroundColor: AppColors.success,
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              );
+              if (mounted) {
+                navigator.push(
+                  MaterialPageRoute(
+                    builder: (context) => OtpScreen(
+                      mobileNumber: _mobileController.text,
+                      studentId: singleStudentId,
+                    ),
+                  ),
+                );
+              }
+            } else {
+              scaffoldMessenger.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    authProvider.errorMessage ?? 'Failed to send OTP',
+                  ),
+                  backgroundColor: AppColors.error,
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               );
             }
-          } else {
-            scaffoldMessenger.showSnackBar(
-              SnackBar(
-                content: Text(authProvider.errorMessage ?? 'Failed to send OTP'),
-                backgroundColor: AppColors.error,
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            );
           }
         }
       } catch (e) {

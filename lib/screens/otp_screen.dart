@@ -11,8 +11,9 @@ import 'package:flutter/services.dart';
 
 class OtpScreen extends StatefulWidget {
   final String mobileNumber;
+  final int? studentId;
 
-  const OtpScreen({super.key, required this.mobileNumber});
+  const OtpScreen({super.key, required this.mobileNumber, this.studentId});
 
   @override
   State<OtpScreen> createState() => _OtpScreenState();
@@ -325,8 +326,8 @@ class _OtpScreenState extends State<OtpScreen> {
                                               listen: false,
                                             );
                                         final success = await authProvider
-                                            .sendOtp(widget.mobileNumber);
-                                        if (success && mounted) {
+                                            .sendOtp(widget.mobileNumber, studentId: widget.studentId);
+                                        if (success['success'] == true && mounted) {
                                           ScaffoldMessenger.of(
                                             context,
                                           ).showSnackBar(
@@ -418,17 +419,14 @@ class _OtpScreenState extends State<OtpScreen> {
                                                       content: Text(errorMsg),
                                                       backgroundColor:
                                                           Colors.redAccent,
-                                                      behavior:
-                                                          SnackBarBehavior
-                                                              .floating,
-                                                      shape:
-                                                          RoundedRectangleBorder(
-                                                            borderRadius:
-                                                                BorderRadius
-                                                                    .circular(
-                                                                      12,
-                                                                    ),
-                                                          ),
+                                                      behavior: SnackBarBehavior
+                                                          .floating,
+                                                      shape: RoundedRectangleBorder(
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              12,
+                                                            ),
+                                                      ),
                                                     ),
                                                   );
                                                 }
@@ -442,15 +440,14 @@ class _OtpScreenState extends State<OtpScreen> {
                                                     ),
                                                     backgroundColor:
                                                         Colors.orange,
-                                                    behavior:
-                                                        SnackBarBehavior
-                                                            .floating,
-                                                    shape:
-                                                        RoundedRectangleBorder(
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(12),
-                                                        ),
+                                                    behavior: SnackBarBehavior
+                                                        .floating,
+                                                    shape: RoundedRectangleBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            12,
+                                                          ),
+                                                    ),
                                                   ),
                                                 );
                                               }
