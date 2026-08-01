@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,6 +37,17 @@ class MyApp extends StatelessWidget {
         scaffoldMessengerKey: scaffoldMessengerKey,
         title: 'Stradia Ace',
         debugShowCheckedModeBanner: false,
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [
+          Locale('en', 'GB'),
+          Locale('en', 'IN'),
+          Locale('en', 'US'),
+        ],
+        locale: const Locale('en', 'GB'),
         theme: ThemeData.dark().copyWith(
           scaffoldBackgroundColor: const Color(0xFF0B0E14),
           primaryColor: const Color(0xFF6B4CFF),

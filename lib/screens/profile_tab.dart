@@ -15,15 +15,17 @@ import 'package:stradia_ace/utils/app_fonts.dart';
 import 'package:stradia_ace/utils/api_constants.dart';
 
 class ProfileTab extends StatelessWidget {
-  final Student student;
+  final Student? student;
 
-  const ProfileTab({super.key, required this.student});
+  const ProfileTab({super.key, this.student});
 
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
     final double screenWidth = size.width;
     final double scaleFactor = (screenWidth / 375.0).clamp(0.8, 1.2);
+    final studentProvider = Provider.of<StudentProvider>(context);
+    final currentStudent = student ?? studentProvider.student;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -40,157 +42,206 @@ class ProfileTab extends StatelessWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           child: Column(
             children: [
-              // Header Section
-              _buildPremiumHeader(context, scaleFactor),
+              // Header Section (Always shows logout button regardless of API loading state!)
+              _buildPremiumHeader(context, scaleFactor, currentStudent),
 
               // Main Content
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: 24 * scaleFactor),
-                child: Column(
-                  children: [
-                    SizedBox(height: 48 * scaleFactor),
+                child: currentStudent == null
+                    ? Column(
+                        children: [
+                          SizedBox(height: 60 * scaleFactor),
+                          if (studentProvider.isLoading)
+                            const Center(
+                              child: CircularProgressIndicator(
+                                color: AppColors.deepAccent,
+                              ),
+                            )
+                          else
+                            Column(
+                              children: [
+                                Icon(
+                                  Icons.error_outline_rounded,
+                                  size: 48,
+                                  color: AppColors.textGrey.withOpacity(0.5),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'Failed to load profile details',
+                                  style: AppFonts.main(
+                                    color: AppColors.textGrey,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                ElevatedButton.icon(
+                                  onPressed: () {
+                                    studentProvider.fetchStudentDetails();
+                                  },
+                                  icon: const Icon(Icons.refresh, size: 18),
+                                  label: const Text('RETRY'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.deepAccent,
+                                    foregroundColor: Colors.white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          SizedBox(height: 60 * scaleFactor),
+                        ],
+                      )
+                    : Column(
+                        children: [
+                          SizedBox(height: 48 * scaleFactor),
 
-                    // 01 / IDENTITY
-                    _buildContentSection('PERSONAL DETAILS', [
-                      _buildDetailRow(
-                        Icons.person_outline_rounded,
-                        'FULL NAME',
-                        student.fullName,
-                        scaleFactor,
-                      ),
-                      _buildDetailRow(
-                        Icons.wc_rounded,
-                        'GENDER',
-                        student.gender,
-                        scaleFactor,
-                      ),
-                      _buildDetailRow(
-                        Icons.cake_outlined,
-                        'DATE OF BIRTH',
-                        _formatDate(student.dob),
-                        scaleFactor,
-                      ),
-                      _buildDetailRow(
-                        Icons.calendar_today_rounded,
-                        'AGE',
-                        student.age > 0 ? '${student.age} Years' : '',
-                        scaleFactor,
-                      ),
-                      _buildDetailRow(
-                        Icons.fingerprint_rounded,
-                        'AADHAR NUMBER',
-                        student.aadharNumber,
-                        scaleFactor,
-                      ),
-                    ], scaleFactor),
+                          // 01 / IDENTITY
+                          _buildContentSection('PERSONAL DETAILS', [
+                            _buildDetailRow(
+                              Icons.person_outline_rounded,
+                              'FULL NAME',
+                              currentStudent.fullName,
+                              scaleFactor,
+                            ),
+                            _buildDetailRow(
+                              Icons.wc_rounded,
+                              'GENDER',
+                              currentStudent.gender,
+                              scaleFactor,
+                            ),
+                            _buildDetailRow(
+                              Icons.cake_outlined,
+                              'DATE OF BIRTH',
+                              _formatDate(currentStudent.dob),
+                              scaleFactor,
+                            ),
+                            _buildDetailRow(
+                              Icons.calendar_today_rounded,
+                              'AGE',
+                              currentStudent.age > 0
+                                  ? '${currentStudent.age} Years'
+                                  : '',
+                              scaleFactor,
+                            ),
+                            _buildDetailRow(
+                              Icons.fingerprint_rounded,
+                              'AADHAR NUMBER',
+                              currentStudent.aadharNumber,
+                              scaleFactor,
+                            ),
+                          ], scaleFactor),
 
-                    // 02 / REACH
-                    _buildContentSection('CONTACT INFORMATION', [
-                      _buildDetailRow(
-                        Icons.email_outlined,
-                        'EMAIL ADDRESS',
-                        student.email.toLowerCase(),
-                        scaleFactor,
-                      ),
-                      _buildDetailRow(
-                        Icons.phone_iphone_rounded,
-                        'MOBILE NUMBER',
-                        student.contactNumber,
-                        scaleFactor,
-                      ),
-                      _buildDetailRow(
-                        Icons.emergency_outlined,
-                        'EMERGENCY CONTACT',
-                        student.emergencyContact,
-                        scaleFactor,
-                      ),
-                    ], scaleFactor),
+                          // 02 / REACH
+                          _buildContentSection('CONTACT INFORMATION', [
+                            _buildDetailRow(
+                              Icons.email_outlined,
+                              'EMAIL ADDRESS',
+                              currentStudent.email.toLowerCase(),
+                              scaleFactor,
+                            ),
+                            _buildDetailRow(
+                              Icons.phone_iphone_rounded,
+                              'MOBILE NUMBER',
+                              currentStudent.contactNumber,
+                              scaleFactor,
+                            ),
+                            _buildDetailRow(
+                              Icons.emergency_outlined,
+                              'EMERGENCY CONTACT',
+                              currentStudent.emergencyContact,
+                              scaleFactor,
+                            ),
+                          ], scaleFactor),
 
-                    // 03 / FAMILY
-                    _buildContentSection('PARENT & GUARDIAN', [
-                      _buildDetailRow(
-                        Icons.man_rounded,
-                        "FATHER'S NAME",
-                        student.fatherName,
-                        scaleFactor,
-                      ),
-                      _buildDetailRow(
-                        Icons.woman_rounded,
-                        "MOTHER'S NAME",
-                        student.motherName,
-                        scaleFactor,
-                      ),
-                    ], scaleFactor),
+                          // 03 / FAMILY
+                          _buildContentSection('PARENT & GUARDIAN', [
+                            _buildDetailRow(
+                              Icons.man_rounded,
+                              "FATHER'S NAME",
+                              currentStudent.fatherName,
+                              scaleFactor,
+                            ),
+                            _buildDetailRow(
+                              Icons.woman_rounded,
+                              "MOTHER'S NAME",
+                              currentStudent.motherName,
+                              scaleFactor,
+                            ),
+                          ], scaleFactor),
 
-                    // 04 / LOCATION
-                    _buildContentSection('ADDRESS DETAILS', [
-                      _buildDetailRow(
-                        Icons.home_rounded,
-                        'ADDRESS',
-                        student.address,
-                        scaleFactor,
-                      ),
-                      _buildDetailRow(
-                        Icons.location_city_rounded,
-                        'CITY',
-                        student.city,
-                        scaleFactor,
-                      ),
-                      _buildDetailRow(
-                        Icons.map_rounded,
-                        'DISTRICT',
-                        student.district,
-                        scaleFactor,
-                      ),
-                      _buildDetailRow(
-                        Icons.explore_rounded,
-                        'STATE',
-                        student.state,
-                        scaleFactor,
-                      ),
-                      _buildDetailRow(
-                        Icons.public_rounded,
-                        'COUNTRY',
-                        student.country,
-                        scaleFactor,
-                      ),
-                      _buildDetailRow(
-                        Icons.pin_drop_rounded,
-                        'PINCODE',
-                        student.pincode,
-                        scaleFactor,
-                      ),
-                    ], scaleFactor),
+                          // 04 / LOCATION
+                          _buildContentSection('ADDRESS DETAILS', [
+                            _buildDetailRow(
+                              Icons.home_rounded,
+                              'ADDRESS',
+                              currentStudent.address,
+                              scaleFactor,
+                            ),
+                            _buildDetailRow(
+                              Icons.location_city_rounded,
+                              'CITY',
+                              currentStudent.city,
+                              scaleFactor,
+                            ),
+                            _buildDetailRow(
+                              Icons.map_rounded,
+                              'DISTRICT',
+                              currentStudent.district,
+                              scaleFactor,
+                            ),
+                            _buildDetailRow(
+                              Icons.explore_rounded,
+                              'STATE',
+                              currentStudent.state,
+                              scaleFactor,
+                            ),
+                            _buildDetailRow(
+                              Icons.public_rounded,
+                              'COUNTRY',
+                              currentStudent.country,
+                              scaleFactor,
+                            ),
+                            _buildDetailRow(
+                              Icons.pin_drop_rounded,
+                              'PINCODE',
+                              currentStudent.pincode,
+                              scaleFactor,
+                            ),
+                          ], scaleFactor),
 
-                    // 05 / AFFILIATION
-                    _buildContentSection('OTHER DETAILS', [
-                      _buildDetailRow(
-                        Icons.groups_rounded,
-                        'CLUB AFFILIATION',
-                        student.clubAffiliation,
-                        scaleFactor,
+                          // 05 / AFFILIATION
+                          _buildContentSection('OTHER DETAILS', [
+                            _buildDetailRow(
+                              Icons.groups_rounded,
+                              'CLUB AFFILIATION',
+                              currentStudent.clubAffiliation,
+                              scaleFactor,
+                            ),
+                            _buildDetailRow(
+                              Icons.verified_user_rounded,
+                              'MEMBER SINCE',
+                              _formatDate(currentStudent.sopApprovalDate),
+                              scaleFactor,
+                            ),
+                          ], scaleFactor),
+
+                          // 06 / DOCUMENTS
+                          _buildDocumentsSection(
+                            context,
+                            currentStudent.documents,
+                            scaleFactor,
+                          ),
+
+                          // Delete Account Button
+                          _buildDeleteAccountButton(context, scaleFactor),
+
+                          SizedBox(height: 48 * scaleFactor),
+                        ],
                       ),
-                      _buildDetailRow(
-                        Icons.verified_user_rounded,
-                        'MEMBER SINCE',
-                        _formatDate(student.sopApprovalDate),
-                        scaleFactor,
-                      ),
-                    ], scaleFactor),
-
-                    // 06 / DOCUMENTS
-                    _buildDocumentsSection(
-                      context,
-                      student.documents,
-                      scaleFactor,
-                    ),
-
-                    // Delete Account Button
-                    _buildDeleteAccountButton(context, scaleFactor),
-
-                    SizedBox(height: 48 * scaleFactor),
-                  ],
-                ),
               ),
             ],
           ),
@@ -216,7 +267,11 @@ class ProfileTab extends StatelessWidget {
     );
   }
 
-  Widget _buildPremiumHeader(BuildContext context, double scaleFactor) {
+  Widget _buildPremiumHeader(
+    BuildContext context,
+    double scaleFactor,
+    Student? currentStudent,
+  ) {
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -254,8 +309,7 @@ class ProfileTab extends StatelessWidget {
                             height: 6,
                             decoration: const BoxDecoration(
                               shape: BoxShape.circle,
-                              color: AppColors
-                                  .primaryAccent, // Fixed: use primary color
+                              color: AppColors.primaryAccent,
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -272,30 +326,33 @@ class ProfileTab extends StatelessWidget {
                       ),
                       Row(
                         children: [
-                          InkWell(
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      RegistrationScreen(student: student),
+                          if (currentStudent != null) ...[
+                            InkWell(
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => RegistrationScreen(
+                                      student: currentStudent,
+                                    ),
+                                  ),
+                                );
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: AppColors.textPrimary.withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(10),
                                 ),
-                              );
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: AppColors.textPrimary.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Icon(
-                                Icons.edit_note_rounded,
-                                color: AppColors.textPrimary.withOpacity(0.6),
-                                size: 20,
+                                child: Icon(
+                                  Icons.edit_note_rounded,
+                                  color: AppColors.textPrimary.withOpacity(0.6),
+                                  size: 20,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 12),
+                            const SizedBox(width: 12),
+                          ],
                           InkWell(
                             onTap: () => _showLogoutConfirmationDialog(context),
                             child: Container(
@@ -337,24 +394,25 @@ class ProfileTab extends StatelessWidget {
                           ],
                         ),
                         child: ClipOval(
-                          child: student.studentProfileImage.isNotEmpty
+                          child: (currentStudent != null &&
+                                  currentStudent
+                                      .studentProfileImage.isNotEmpty)
                               ? Image.network(
-                                  student.studentProfileImage,
+                                  currentStudent.studentProfileImage,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) =>
-                                      Icon(
-                                        Icons.person,
-                                        size: 60,
-                                        color: AppColors.textPrimary
-                                            .withOpacity(0.24),
-                                      ),
+                                  errorBuilder:
+                                      (context, error, stackTrace) => Icon(
+                                    Icons.person,
+                                    size: 60,
+                                    color: AppColors.textPrimary
+                                        .withOpacity(0.24),
+                                  ),
                                 )
                               : Icon(
                                   Icons.person,
                                   size: 60,
-                                  color: AppColors.textPrimary.withOpacity(
-                                    0.24,
-                                  ),
+                                  color: AppColors.textPrimary
+                                      .withOpacity(0.24),
                                 ),
                         ),
                       ),
@@ -363,7 +421,9 @@ class ProfileTab extends StatelessWidget {
                   SizedBox(height: 16 * scaleFactor),
                   // Name
                   Text(
-                    student.fullName.toUpperCase(),
+                    currentStudent != null
+                        ? currentStudent.fullName.toUpperCase()
+                        : 'ATHLETE PROFILE',
                     style: AppFonts.main(
                       color: AppColors.textPrimary,
                       fontSize: 24,
@@ -373,69 +433,71 @@ class ProfileTab extends StatelessWidget {
                   ),
                   SizedBox(height: 12 * scaleFactor),
                   // Badges
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.textPrimary.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          'ID - ${student.uuid}',
-                          style: AppFonts.main(
-                            color: AppColors.textPrimary.withOpacity(0.7),
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.2,
+                  if (currentStudent != null)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.textPrimary.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            'ID - ${currentStudent.uuid}',
+                            style: AppFonts.main(
+                              color: AppColors.textPrimary.withOpacity(0.7),
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.2,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      _buildStatusBadge(student.applicationStatus),
-                    ],
-                  ),
+                        const SizedBox(width: 8),
+                        _buildStatusBadge(currentStudent.applicationStatus),
+                      ],
+                    ),
                 ],
               ),
             ),
           ),
         ),
         // Overlapping Stat Bar
-        Positioned(
-          bottom: -25 * scaleFactor,
-          left: 24,
-          right: 24,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildStatCard(
-                Icons.straighten_rounded,
-                'HEIGHT',
-                student.height,
-                'CM',
-                scaleFactor,
-              ),
-              _buildStatCard(
-                Icons.monitor_weight_outlined,
-                'WEIGHT',
-                student.weight,
-                'KG',
-                scaleFactor,
-              ),
-              _buildStatCard(
-                Icons.analytics_outlined,
-                'INDEX',
-                student.physicalIndex,
-                '',
-                scaleFactor,
-              ),
-            ],
+        if (currentStudent != null)
+          Positioned(
+            bottom: -25 * scaleFactor,
+            left: 24,
+            right: 24,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _buildStatCard(
+                  Icons.straighten_rounded,
+                  'HEIGHT',
+                  currentStudent.height,
+                  'CM',
+                  scaleFactor,
+                ),
+                _buildStatCard(
+                  Icons.monitor_weight_outlined,
+                  'WEIGHT',
+                  currentStudent.weight,
+                  'KG',
+                  scaleFactor,
+                ),
+                _buildStatCard(
+                  Icons.analytics_outlined,
+                  'INDEX',
+                  currentStudent.physicalIndex,
+                  '',
+                  scaleFactor,
+                ),
+              ],
+            ),
           ),
-        ),
       ],
     );
   }
@@ -2082,8 +2144,13 @@ class ProfileTab extends StatelessWidget {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final navigator = Navigator.of(context);
     final scaffoldMessenger = ScaffoldMessenger.of(context);
+    final currentStudentId = student?.id ?? studentProvider.student?.id;
+    if (currentStudentId == null) {
+      if (context.mounted) navigator.pop();
+      return;
+    }
 
-    final success = await studentProvider.deleteStudent(student.id);
+    final success = await studentProvider.deleteStudent(currentStudentId);
 
     if (context.mounted) {
       navigator.pop(); // Close the loading dialog

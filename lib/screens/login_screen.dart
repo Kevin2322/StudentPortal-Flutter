@@ -468,6 +468,7 @@ class _LoginScreenState extends State<LoginScreen> {
     bool isSending = false;
     bool isVerifying = false;
     String? dialogError;
+    int? reactivateStudentId;
     final TextEditingController otpController = TextEditingController();
 
     return showDialog<void>(
@@ -672,10 +673,11 @@ class _LoginScreenState extends State<LoginScreen> {
                                           isSending = false;
                                         });
 
-                                        if (success['success'] == true) {
-                                          setState(() {
-                                            otpSent = true;
-                                          });
+                                         if (success['success'] == true) {
+                                           setState(() {
+                                             otpSent = true;
+                                             reactivateStudentId = _parseStudentId(success['studentId']);
+                                           });
                                           scaffoldMessenger.showSnackBar(
                                             SnackBar(
                                               content: Text(
@@ -712,11 +714,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                           dialogError = null;
                                         });
 
-                                        final successVerify = await authProvider
-                                            .verifyOtp(
-                                              _mobileController.text,
-                                              otpController.text,
-                                            );
+                                         final successVerify = await authProvider
+                                             .verifyOtp(
+                                               _mobileController.text,
+                                               otpController.text,
+                                               studentId: reactivateStudentId,
+                                             );
 
                                         if (successVerify) {
                                           // Get student ID
@@ -1003,7 +1006,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 MaterialPageRoute(
                                   builder: (context) => OtpScreen(
                                     mobileNumber: _mobileController.text,
-                                    studentId: studentId,
+                                    studentId: studentId ?? _parseStudentId(res['studentId']),
                                   ),
                                 ),
                               );
@@ -1106,11 +1109,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               );
               if (mounted) {
+                final int? resolvedStudentId = singleStudentId ?? _parseStudentId(success['studentId']);
                 navigator.push(
                   MaterialPageRoute(
                     builder: (context) => OtpScreen(
                       mobileNumber: _mobileController.text,
-                      studentId: singleStudentId,
+                      studentId: resolvedStudentId,
                     ),
                   ),
                 );

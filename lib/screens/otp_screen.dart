@@ -396,6 +396,7 @@ class _OtpScreenState extends State<OtpScreen> {
                                                         .verifyOtp(
                                                           widget.mobileNumber,
                                                           _otpController.text,
+                                                          studentId: widget.studentId,
                                                         );
                                                 if (!mounted) return;
                                                 if (success) {

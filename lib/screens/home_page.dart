@@ -71,23 +71,28 @@ class _HomePageState extends State<HomePage> {
         backgroundColor: const Color(0xFFF8FAFC),
         body: Consumer2<StudentProvider, TournamentProvider>(
           builder: (context, studentProvider, tournamentProvider, child) {
-            if (studentProvider.isLoading && studentProvider.student == null) {
-              return const Center(child: CircularProgressIndicator());
-            }
-
             final student = studentProvider.student;
-            if (student == null) {
-              return const Center(child: Text('Failed to load profile'));
-            }
 
             return Stack(
               children: [
                 IndexedStack(
                   index: _selectedNavIndex,
                   children: [
-                    _buildHomeContent(studentProvider),
+                    student != null
+                        ? _buildHomeContent(studentProvider)
+                        : const Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.deepAccent,
+                            ),
+                          ),
                     const CareerArchiveScreen(),
-                    AthleteIdCard(student: student),
+                    student != null
+                        ? AthleteIdCard(student: student)
+                        : const Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.deepAccent,
+                            ),
+                          ),
                     ProfileTab(student: student),
                   ],
                 ),

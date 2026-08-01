@@ -195,12 +195,19 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       _selectedGender = s.gender;
       if (s.dob.isNotEmpty) {
         try {
-          // If the date comes in ISO format (e.g. 2024-05-07T00:00:00Z)
           DateTime dt = DateTime.parse(s.dob);
-          _dobController.text = DateFormat('yyyy-MM-dd').format(dt);
+          _dobController.text = DateFormat('dd-MM-yyyy').format(dt);
         } catch (e) {
-          // Fallback if already formatted
-          _dobController.text = s.dob;
+          if (s.dob.contains('-')) {
+            final parts = s.dob.split('-');
+            if (parts.length == 3 && parts[0].length == 4) {
+              _dobController.text = '${parts[2]}-${parts[1]}-${parts[0]}';
+            } else {
+              _dobController.text = s.dob;
+            }
+          } else {
+            _dobController.text = s.dob;
+          }
         }
       }
       _ageController.text = s.age.toString();
@@ -600,13 +607,21 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       }
     }
 
+    String formattedDob = _dobController.text;
+    if (_dobController.text.contains('-')) {
+      final parts = _dobController.text.split('-');
+      if (parts.length == 3 && parts[0].length == 2 && parts[2].length == 4) {
+        formattedDob = '${parts[2]}-${parts[1]}-${parts[0]}';
+      }
+    }
+
     final Map<String, dynamic> studentData = {
       "first_name": _fullNameController.text,
       "middle_name": "",
       "last_name": "",
       "gender": _selectedGender,
-      "dob": _dobController.text,
-      "date_of_birth": _dobController.text,
+      "dob": formattedDob,
+      "date_of_birth": formattedDob,
       "age": int.tryParse(_ageController.text) ?? 19,
       "height": double.tryParse(_heightController.text) ?? 175,
       "weight": double.tryParse(_weightController.text) ?? 65,
@@ -2035,144 +2050,323 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     );
   }
 
+  void _updateAgeFromDob(String dobText) {
+    if (dobText.length == 10) {
+      try {
+        DateTime pickedDate = DateFormat('dd-MM-yyyy').parseStrict(dobText);
+        DateTime today = DateTime.now();
+        int age = today.year - pickedDate.year;
+        if (today.month < pickedDate.month ||
+            (today.month == pickedDate.month && today.day < pickedDate.day)) {
+          age--;
+        }
+        if (age >= 0 && age <= 120) {
+          setState(() {
+            _ageController.text = age.toString();
+          });
+        }
+      } catch (_) {}
+    }
+  }
+
+  Future<DateTime?> _showCustomDatePickerDialog({
+    required BuildContext context,
+    required DateTime initialDate,
+    required DateTime firstDate,
+    required DateTime lastDate,
+  }) async {
+    DateTime selectedDate = initialDate;
+    bool isInputMode = false;
+    String? errorText;
+
+    final TextEditingController dialogTextController = TextEditingController(
+      text: DateFormat('dd-MM-yyyy').format(initialDate),
+    );
+
+    return showDialog<DateTime>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            void validateAndSetDate(String val) {
+              if (val.length == 10) {
+                try {
+                  final parsed = DateFormat('dd-MM-yyyy').parseStrict(val);
+                  if (parsed.isBefore(firstDate) || parsed.isAfter(lastDate)) {
+                    setDialogState(() {
+                      errorText = 'Date out of valid range';
+                    });
+                  } else {
+                    setDialogState(() {
+                      selectedDate = parsed;
+                      errorText = null;
+                    });
+                  }
+                } catch (_) {
+                  setDialogState(() {
+                    errorText = 'Invalid date (dd-mm-yyyy)';
+                  });
+                }
+              } else {
+                setDialogState(() {
+                  errorText = val.isNotEmpty
+                      ? 'Enter complete date (dd-mm-yyyy)'
+                      : null;
+                });
+              }
+            }
+
+            return Dialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(28),
+              ),
+              clipBehavior: Clip.antiAlias,
+              elevation: 8,
+              backgroundColor: Colors.white,
+              child: SizedBox(
+                width: 330,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Header
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.fromLTRB(24, 20, 16, 20),
+                      color: AppColors.deepAccent,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'Select date',
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                              IconButton(
+                                icon: Icon(
+                                  isInputMode
+                                      ? Icons.calendar_month
+                                      : Icons.edit,
+                                  color: Colors.white,
+                                  size: 22,
+                                ),
+                                onPressed: () {
+                                  setDialogState(() {
+                                    isInputMode = !isInputMode;
+                                    if (!isInputMode) {
+                                      dialogTextController.text = DateFormat(
+                                        'dd-MM-yyyy',
+                                      ).format(selectedDate);
+                                      errorText = null;
+                                    }
+                                  });
+                                },
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            DateFormat('EEE, d MMM yyyy').format(selectedDate),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Body
+                    Padding(
+                      padding: const EdgeInsets.all(24.0),
+                      child: isInputMode
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                TextFormField(
+                                  controller: dialogTextController,
+                                  keyboardType: TextInputType.number,
+                                  inputFormatters: [_DateFormatter()],
+                                  onChanged: validateAndSetDate,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.textDark,
+                                  ),
+                                  decoration: InputDecoration(
+                                    labelText: 'Enter date',
+                                    hintText: 'dd-mm-yyyy',
+                                    errorText: errorText,
+                                    labelStyle: const TextStyle(
+                                      color: AppColors.deepAccent,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                    hintStyle: TextStyle(
+                                      color: AppColors.textGrey.withOpacity(
+                                        0.5,
+                                      ),
+                                    ),
+                                    filled: true,
+                                    fillColor: AppColors.fieldBg,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 16,
+                                    ),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                      borderSide: const BorderSide(
+                                        color: AppColors.deepAccent,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                      borderSide: const BorderSide(
+                                        color: AppColors.deepAccent,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                      borderSide: const BorderSide(
+                                        color: AppColors.deepAccent,
+                                        width: 2.0,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Theme(
+                              data: Theme.of(context).copyWith(
+                                colorScheme: const ColorScheme.light(
+                                  primary: AppColors.deepAccent,
+                                  onPrimary: Colors.white,
+                                  surface: Colors.white,
+                                  onSurface: AppColors.textDark,
+                                ),
+                              ),
+                              child: SizedBox(
+                                height: 300,
+                                child: CalendarDatePicker(
+                                  initialDate: selectedDate,
+                                  firstDate: firstDate,
+                                  lastDate: lastDate,
+                                  onDateChanged: (newDate) {
+                                    setDialogState(() {
+                                      selectedDate = newDate;
+                                      dialogTextController.text = DateFormat(
+                                        'dd-MM-yyyy',
+                                      ).format(newDate);
+                                      errorText = null;
+                                    });
+                                  },
+                                ),
+                              ),
+                            ),
+                    ),
+
+                    // Actions
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(dialogContext, null),
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.textGrey,
+                            ),
+                            child: const Text(
+                              'Cancel',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          TextButton(
+                            onPressed: errorText != null
+                                ? null
+                                : () => Navigator.pop(
+                                    dialogContext,
+                                    selectedDate,
+                                  ),
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.deepAccent,
+                            ),
+                            child: const Text(
+                              'OK',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 15,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   Widget _buildModernDateField(TextEditingController controller, String hint) {
     return FormField<String>(
       initialValue: controller.text,
       validator: (v) => controller.text.isEmpty ? 'Required' : null,
       builder: (state) {
+        Future<void> openPicker() async {
+          DateTime initialDate = DateTime.now();
+          if (controller.text.isNotEmpty) {
+            try {
+              initialDate = DateFormat('dd-MM-yyyy').parse(controller.text);
+            } catch (_) {
+              initialDate =
+                  DateTime.tryParse(controller.text) ?? DateTime.now();
+            }
+          }
+
+          DateTime? pickedDate = await _showCustomDatePickerDialog(
+            context: context,
+            initialDate: initialDate,
+            firstDate: DateTime(1900),
+            lastDate: DateTime.now(),
+          );
+
+          if (pickedDate != null) {
+            setState(() {
+              controller.text = DateFormat('dd-MM-yyyy').format(pickedDate);
+              _updateAgeFromDob(controller.text);
+            });
+            state.didChange(controller.text);
+            state.validate();
+
+            _formKeys[_currentStep].currentState?.validate();
+          }
+        }
+
         return Stack(
           clipBehavior: Clip.none,
           children: [
             TextFormField(
               controller: controller,
-              readOnly: true,
-              onTap: () async {
-                DateTime initialDate = DateTime.now();
-                if (controller.text.isNotEmpty) {
-                  initialDate =
-                      DateTime.tryParse(controller.text) ?? DateTime.now();
-                }
-
-                DateTime? pickedDate = await showDatePicker(
-                  context: context,
-                  initialDate: initialDate,
-                  firstDate: DateTime(1900),
-                  lastDate: DateTime.now(),
-                  builder: (context, child) {
-                    return Theme(
-                      data: Theme.of(context).copyWith(
-                        colorScheme: const ColorScheme.light(
-                          primary: AppColors.deepAccent,
-                          onPrimary: Colors.white,
-                          surface: Colors.white,
-                          onSurface: AppColors.textDark,
-                          onSurfaceVariant: AppColors.textDark,
-                        ),
-                        textTheme: Theme.of(context).textTheme.copyWith(
-                          bodyLarge: const TextStyle(
-                            color: AppColors.textDark,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          bodyMedium: const TextStyle(
-                            color: AppColors.textDark,
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          titleMedium: const TextStyle(
-                            color: AppColors.textDark,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        textSelectionTheme: TextSelectionThemeData(
-                          cursorColor: AppColors.deepAccent,
-                          selectionColor:
-                              AppColors.deepAccent.withOpacity(0.3),
-                          selectionHandleColor: AppColors.deepAccent,
-                        ),
-                        textButtonTheme: TextButtonThemeData(
-                          style: TextButton.styleFrom(
-                            foregroundColor: AppColors.deepAccent,
-                            textStyle: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ),
-                        datePickerTheme: DatePickerThemeData(
-                          backgroundColor: Colors.white,
-                          headerBackgroundColor: AppColors.deepAccent,
-                          headerForegroundColor: Colors.white,
-                          headerHelpStyle: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                          ),
-                          headerHeadlineStyle: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 22,
-                          ),
-                          inputDecorationTheme: InputDecorationTheme(
-                            filled: true,
-                            fillColor: AppColors.fieldBg,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 14,
-                            ),
-                            labelStyle: const TextStyle(
-                              color: AppColors.textDark,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            floatingLabelStyle: const TextStyle(
-                              color: AppColors.deepAccent,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            hintStyle: TextStyle(
-                              color: AppColors.textGrey.withOpacity(0.7),
-                              fontWeight: FontWeight.w500,
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(
-                                color: AppColors.deepAccent,
-                                width: 1.5,
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(
-                                color: AppColors.deepAccent,
-                                width: 2.0,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      child: child!,
-                    );
-                  },
-                );
-
-                if (pickedDate != null) {
-                  setState(() {
-                    controller.text = pickedDate.toString().split(' ')[0];
-                    DateTime today = DateTime.now();
-                    int age = today.year - pickedDate.year;
-                    if (today.month < pickedDate.month ||
-                        (today.month == pickedDate.month &&
-                            today.day < pickedDate.day)) {
-                      age--;
-                    }
-                    _ageController.text = age.toString();
-                  });
-                  state.didChange(controller.text);
-                  state.validate();
-
-                  // Auto-validate current form step to clear error on auto-filled age field
-                  _formKeys[_currentStep].currentState?.validate();
-                }
+              keyboardType: TextInputType.number,
+              inputFormatters: [_DateFormatter()],
+              onChanged: (val) {
+                state.didChange(val);
+                _updateAgeFromDob(val);
+                if (state.hasError) state.validate();
               },
               style: const TextStyle(
                 fontSize: 14,
@@ -2186,10 +2380,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                 ),
-                suffixIcon: Icon(
-                  Icons.calendar_month,
-                  color: AppColors.deepAccent,
-                  size: 18,
+                suffixIcon: IconButton(
+                  icon: const Icon(
+                    Icons.calendar_month,
+                    color: AppColors.deepAccent,
+                    size: 18,
+                  ),
+                  onPressed: openPicker,
                 ),
                 filled: true,
                 fillColor: AppColors.fieldBg,
@@ -2251,6 +2448,149 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     );
   }
 
+  Future<T?> _showSearchableDropdownDialog<T>({
+    required BuildContext context,
+    required String title,
+    required List<T> options,
+    required String Function(T) getTitle,
+    T? selectedValue,
+  }) async {
+    String searchQuery = '';
+
+    return showDialog<T>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final filteredOptions = options.where((opt) {
+              final name = getTitle(opt).toLowerCase();
+              return name.contains(searchQuery.toLowerCase().trim());
+            }).toList();
+
+            return Dialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              clipBehavior: Clip.antiAlias,
+              elevation: 8,
+              backgroundColor: Colors.white,
+              child: Container(
+                width: 320,
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(context).size.height * 0.5,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Search Bar Header
+                    Padding(
+                      padding: const EdgeInsets.all(12.0),
+                      child: TextField(
+                        autofocus: true,
+                        onChanged: (val) {
+                          setDialogState(() {
+                            searchQuery = val;
+                          });
+                        },
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: AppColors.textDark,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'Search $title...',
+                          hintStyle: TextStyle(
+                            color: AppColors.textGrey.withOpacity(0.5),
+                            fontSize: 13,
+                          ),
+                          prefixIcon: const Icon(
+                            Icons.search,
+                            color: AppColors.deepAccent,
+                            size: 18,
+                          ),
+                          filled: true,
+                          fillColor: AppColors.fieldBg,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1, color: AppColors.fieldBorder),
+
+                    // Scrollable List matching old dropdown styling
+                    Flexible(
+                      child: filteredOptions.isEmpty
+                          ? const Padding(
+                              padding: EdgeInsets.all(24.0),
+                              child: Text(
+                                'No results found',
+                                style: TextStyle(
+                                  color: AppColors.textGrey,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            )
+                          : ListView.builder(
+                              shrinkWrap: true,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              itemCount: filteredOptions.length,
+                              itemBuilder: (context, index) {
+                                final opt = filteredOptions[index];
+                                final label = getTitle(opt);
+                                final isSelected = opt == selectedValue;
+
+                                return Container(
+                                  margin: const EdgeInsets.symmetric(
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? AppColors.secondaryAccent
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: ListTile(
+                                    dense: true,
+                                    title: Text(
+                                      label,
+                                      style: TextStyle(
+                                        color: isSelected
+                                            ? Colors.white
+                                            : AppColors.textDark,
+                                        fontSize: 14,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w900
+                                            : FontWeight.bold,
+                                      ),
+                                    ),
+                                    onTap: () {
+                                      Navigator.pop(dialogContext, opt);
+                                    },
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   Widget _buildModernDropdown<T>({
     required T? value,
     required List<T> options,
@@ -2263,134 +2603,101 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       validator: validator,
       initialValue: value,
       builder: (state) {
+        final selectedText = value != null ? getTitle(value) : null;
+
         return Stack(
           clipBehavior: Clip.none,
           children: [
-            DropdownButtonFormField<T>(
-              value: value,
-              dropdownColor: AppColors.textPrimary,
-              borderRadius: BorderRadius.circular(16),
-              itemHeight: 55,
-              isExpanded: true,
-              icon: const Icon(
-                Icons.keyboard_arrow_down,
-                color: AppColors.textGrey,
-              ),
-              hint: hint != null
-                  ? Text(
-                      hint,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: AppColors.textGrey.withOpacity(0.4),
-                        fontSize: 14,
-                      ),
-                    )
-                  : null,
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: AppColors.fieldBg,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide(
-                    color: state.hasError
-                        ? AppColors.error
-                        : AppColors.fieldBorder,
-                    width: state.hasError ? 2 : 1,
-                  ),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide(
-                    color: state.hasError
-                        ? AppColors.error
-                        : AppColors.fieldBorder,
-                    width: state.hasError ? 2 : 1,
-                  ),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(
-                    color: AppColors.primaryAccent,
-                    width: 2,
-                  ),
-                ),
-                errorBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(
-                    color: AppColors.error,
-                    width: 2,
-                  ),
-                ),
-                focusedErrorBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(
-                    color: AppColors.error,
-                    width: 2,
-                  ),
-                ),
-                errorStyle: const TextStyle(height: 00, fontSize: 0),
-              ),
-              onChanged: (val) {
-                state.didChange(val);
-                onChanged(val);
-                if (state.hasError) state.validate();
-              },
-              selectedItemBuilder: (context) {
-                return options.map((opt) {
-                  return Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      getTitle(opt),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.textDark,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  );
-                }).toList();
-              },
-              items: options.map((opt) {
-                final isSelected = opt == value;
-                return DropdownMenuItem<T>(
-                  value: opt,
-                  alignment: Alignment.center,
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? AppColors.secondaryAccent
-                          : AppColors.textPrimary,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      getTitle(opt),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: isSelected ? Colors.white : AppColors.textDark,
-                        fontSize: 14,
-                        fontWeight: isSelected
-                            ? FontWeight.w900
-                            : FontWeight.bold,
-                      ),
-                    ),
-                  ),
+            InkWell(
+              onTap: () async {
+                if (options.isEmpty) return;
+                final T? picked = await _showSearchableDropdownDialog<T>(
+                  context: context,
+                  title: hint ?? 'Option',
+                  options: options,
+                  getTitle: getTitle,
+                  selectedValue: value,
                 );
-              }).toList(),
+                if (picked != null) {
+                  state.didChange(picked);
+                  onChanged(picked);
+                  if (state.hasError) state.validate();
+                }
+              },
+              borderRadius: BorderRadius.circular(16),
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: AppColors.fieldBg,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 16,
+                  ),
+                  suffixIcon: const Icon(
+                    Icons.keyboard_arrow_down,
+                    color: AppColors.textGrey,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: state.hasError
+                          ? AppColors.error
+                          : AppColors.fieldBorder,
+                      width: state.hasError ? 2 : 1,
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: state.hasError
+                          ? AppColors.error
+                          : AppColors.fieldBorder,
+                      width: state.hasError ? 2 : 1,
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: const BorderSide(
+                      color: AppColors.primaryAccent,
+                      width: 2,
+                    ),
+                  ),
+                  errorBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: const BorderSide(
+                      color: AppColors.error,
+                      width: 2,
+                    ),
+                  ),
+                  focusedErrorBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: const BorderSide(
+                      color: AppColors.error,
+                      width: 2,
+                    ),
+                  ),
+                  errorStyle: const TextStyle(height: 0, fontSize: 0),
+                ),
+                child: Text(
+                  selectedText ?? (hint ?? ''),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: selectedText != null
+                        ? AppColors.textDark
+                        : AppColors.textGrey.withOpacity(0.4),
+                    fontSize: 14,
+                    fontWeight: selectedText != null
+                        ? FontWeight.bold
+                        : FontWeight.w500,
+                  ),
+                ),
+              ),
             ),
             if (state.hasError)
               Positioned(
                 top: -8,
-                right: 36,
+                right: 16,
                 child: _buildRequiredBadge(state.errorText),
               ),
           ],
@@ -3393,6 +3700,37 @@ class _AadharFormatter extends TextInputFormatter {
     return newValue.copyWith(
       text: string,
       selection: TextSelection.collapsed(offset: string.length),
+    );
+  }
+}
+
+class _DateFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    if (newValue.text.length < oldValue.text.length) {
+      return newValue;
+    }
+    final digitsOnly = newValue.text.replaceAll(RegExp(r'[^\d]'), '');
+    final digits = digitsOnly.length > 8
+        ? digitsOnly.substring(0, 8)
+        : digitsOnly;
+    if (digits.isEmpty) {
+      return newValue.copyWith(text: '');
+    }
+    final buffer = StringBuffer();
+    for (int i = 0; i < digits.length; i++) {
+      if (i == 2 || i == 4) {
+        buffer.write('-');
+      }
+      buffer.write(digits[i]);
+    }
+    final formatted = buffer.toString();
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
     );
   }
 }
