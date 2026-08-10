@@ -15,6 +15,7 @@ import 'package:stradia_ace/utils/app_fonts.dart';
 import 'package:stradia_ace/models/student.dart';
 import 'package:stradia_ace/widgets/athlete_id_card.dart';
 import 'package:stradia_ace/screens/career_archive_screen.dart';
+import 'package:stradia_ace/screens/tournament_details_screen.dart';
 import 'package:stradia_ace/main.dart';
 
 class HomePage extends StatefulWidget {
@@ -70,23 +71,28 @@ class _HomePageState extends State<HomePage> {
         backgroundColor: const Color(0xFFF8FAFC),
         body: Consumer2<StudentProvider, TournamentProvider>(
           builder: (context, studentProvider, tournamentProvider, child) {
-            if (studentProvider.isLoading && studentProvider.student == null) {
-              return const Center(child: CircularProgressIndicator());
-            }
-
             final student = studentProvider.student;
-            if (student == null) {
-              return const Center(child: Text('Failed to load profile'));
-            }
 
             return Stack(
               children: [
                 IndexedStack(
                   index: _selectedNavIndex,
                   children: [
-                    _buildHomeContent(studentProvider),
+                    student != null
+                        ? _buildHomeContent(studentProvider)
+                        : const Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.deepAccent,
+                            ),
+                          ),
                     const CareerArchiveScreen(),
-                    AthleteIdCard(student: student),
+                    student != null
+                        ? AthleteIdCard(student: student)
+                        : const Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.deepAccent,
+                            ),
+                          ),
                     ProfileTab(student: student),
                   ],
                 ),
@@ -590,150 +596,164 @@ class _HomePageState extends State<HomePage> {
       child: Column(
         children: [
           // Top Part: Tournament Identity
-          Container(
-            height: 160,
-            decoration: const BoxDecoration(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-              gradient: LinearGradient(
-                colors: [AppColors.darkBg, AppColors.deepAccent],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+          InkWell(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => TournamentDetailsScreen(
+                    tournamentId: tournament.tournamentId,
+                    initialTournamentName: tournament.tournamentName,
+                  ),
+                ),
+              );
+            },
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            child: Container(
+              height: 160,
+              decoration: const BoxDecoration(
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                gradient: LinearGradient(
+                  colors: [AppColors.darkBg, AppColors.deepAccent],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
               ),
-            ),
-            child: Stack(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Date Block
-                          _buildDateBlock(startDate),
-                          const SizedBox(width: 16),
-                          // Info
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    _buildSmallBadge(
-                                      tournament.tournamentTypeName
-                                          .toUpperCase(),
-                                      AppColors.secondaryAccent.withOpacity(
-                                        0.2,
+              child: Stack(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Date Block
+                            _buildDateBlock(startDate),
+                            const SizedBox(width: 16),
+                            // Info
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      _buildSmallBadge(
+                                        tournament.tournamentTypeName
+                                            .toUpperCase(),
+                                        AppColors.secondaryAccent.withOpacity(
+                                          0.2,
+                                        ),
+                                        AppColors.textPrimary,
+                                        Icons.track_changes_rounded,
+                                        borderColor: Colors.white.withOpacity(
+                                          0.15,
+                                        ),
                                       ),
-                                      AppColors.textPrimary,
-                                      Icons.track_changes_rounded,
-                                      borderColor: Colors.white.withOpacity(
-                                        0.15,
-                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 14),
+                                  Text(
+                                    tournament.tournamentName,
+                                    style: AppFonts.heading(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w900,
+                                      color: AppColors.textPrimary,
+                                      height: 1.1,
                                     ),
-                                  ],
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.location_on_rounded,
+                                        size: 14,
+                                        color: AppColors.primaryAccent,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          tournament.completeAddress.isNotEmpty
+                                              ? tournament.completeAddress
+                                              : 'Not Provided',
+                                          style: AppFonts.main(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.textSecondary,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 15),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.calendar_month_outlined,
+                                  color: AppColors.primaryAccent,
+                                  size: 14,
                                 ),
-                                const SizedBox(height: 14),
+                                const SizedBox(width: 8),
                                 Text(
-                                  tournament.tournamentName,
-                                  style: AppFonts.heading(
-                                    fontSize: 15,
+                                  '${_formatShortDate(tournament.startDate)} — ${_formatShortDate(tournament.endDate)}',
+                                  style: AppFonts.main(
+                                    fontSize: 10,
                                     fontWeight: FontWeight.w900,
                                     color: AppColors.textPrimary,
-                                    height: 1.1,
+                                    letterSpacing: 0.5,
                                   ),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 10),
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.location_on_rounded,
-                                      size: 14,
-                                      color: AppColors.primaryAccent,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Expanded(
-                                      child: Text(
-                                        tournament.completeAddress.isNotEmpty
-                                            ? tournament.completeAddress
-                                            : 'Not Provided',
-                                        style: AppFonts.main(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.textSecondary,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
                                 ),
                               ],
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 15),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.calendar_month_outlined,
-                                color: AppColors.primaryAccent,
-                                size: 14,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                '${_formatShortDate(tournament.startDate)} — ${_formatShortDate(tournament.endDate)}',
-                                style: AppFonts.main(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w900,
-                                  color: AppColors.textPrimary,
-                                  letterSpacing: 0.5,
+                            if (daysLeft > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.15),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: Colors.white.withOpacity(0.1),
+                                  ),
+                                ),
+                                child: Text(
+                                  '$daysLeft DAYS',
+                                  style: AppFonts.main(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w900,
+                                    color: Colors.white,
+                                    letterSpacing: 0.5,
+                                  ),
                                 ),
                               ),
-                            ],
-                          ),
-                          if (daysLeft > 0)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.15),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: Colors.white.withOpacity(0.1),
-                                ),
-                              ),
-                              child: Text(
-                                '$daysLeft DAYS',
-                                style: AppFonts.main(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                // Top Right Status Badge
-                if (tournament.tournamentStatus.isNotEmpty)
-                  Positioned(
-                    top: 18,
-                    right: 18,
-                    child: _buildStatusChip(tournament.tournamentStatus),
-                  ),
-              ],
+                  // Top Right Status Badge
+                  if (tournament.tournamentStatus.isNotEmpty)
+                    Positioned(
+                      top: 18,
+                      right: 18,
+                      child: _buildStatusChip(tournament.tournamentStatus),
+                    ),
+                ],
+              ),
             ),
           ),
           // Bottom Part: Category & Action
@@ -844,6 +864,7 @@ class _HomePageState extends State<HomePage> {
                             );
                             final result = await provider.fetchFixtureDetails(
                               tournament.tournamentId,
+                              forceRefresh: true,
                             );
 
                             if (context.mounted) {

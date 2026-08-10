@@ -61,51 +61,62 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> sendOtp(String mobileNumber) async {
+  Future<Map<String, dynamic>> sendOtp(String mobileNumber, {int? studentId}) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
+      final payload = <String, dynamic>{'mobileNumber': mobileNumber};
+      if (studentId != null) {
+        payload['studentId'] = studentId;
+      }
+
       final response = await http.post(
         Uri.parse('${ApiConstants.authBaseUrl}/auth/send-otp'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'mobileNumber': mobileNumber}),
+        body: jsonEncode(payload),
       );
 
+      final data = jsonDecode(response.body);
       if (response.statusCode == 200 || response.statusCode == 201) {
         _isLoading = false;
         notifyListeners();
-        return true;
+        return {
+          'success': true,
+          'message': data['message'] ?? 'OTP sent successfully',
+          'otp': data['otp'],
+          'studentId': data['studentId'],
+        };
       } else {
-        try {
-          final errorData = jsonDecode(response.body);
-          _errorMessage = errorData['message'] ?? 'Failed to send OTP';
-        } catch (e) {
-          _errorMessage = 'Failed to send OTP: ${response.statusCode}';
-        }
+        _errorMessage = data['message'] ?? 'Failed to send OTP';
         _isLoading = false;
         notifyListeners();
-        return false;
+        return {'success': false, 'message': _errorMessage};
       }
     } catch (e) {
       _errorMessage = 'Error: $e';
       _isLoading = false;
       notifyListeners();
-      return false;
+      return {'success': false, 'message': _errorMessage};
     }
   }
 
-  Future<bool> verifyOtp(String mobileNumber, String otp) async {
+  Future<bool> verifyOtp(String mobileNumber, String otp, {int? studentId}) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
+      final payload = <String, dynamic>{'mobileNumber': mobileNumber, 'otp': otp};
+      if (studentId != null) {
+        payload['studentId'] = studentId;
+      }
+
       final response = await http.post(
         Uri.parse('${ApiConstants.authBaseUrl}/auth/verify-otp'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'mobileNumber': mobileNumber, 'otp': otp}),
+        body: jsonEncode(payload),
       );
 
       if (response.statusCode == 200 || response.statusCode == 201) {

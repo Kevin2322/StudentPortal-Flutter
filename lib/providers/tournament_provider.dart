@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stradia_ace/models/tournament.dart';
+import 'package:stradia_ace/models/tournament_detail.dart';
 import 'package:stradia_ace/models/fixture.dart';
 import 'package:stradia_ace/models/student.dart';
 import 'package:stradia_ace/utils/api_constants.dart';
@@ -19,6 +20,10 @@ class TournamentProvider with ChangeNotifier {
   String? _participantSlipUrl;
   Tournament? _tournamentRecap;
   bool _isRecapLoading = false;
+
+  TournamentDetail? _selectedTournamentDetail;
+  bool _isDetailLoading = false;
+  String? _detailErrorMessage;
 
   bool _isApplying = false;
   String? _lastFetchedFixtureTournamentId;
@@ -37,6 +42,10 @@ class TournamentProvider with ChangeNotifier {
   String? get participantSlipUrl => _participantSlipUrl;
   Tournament? get tournamentRecap => _tournamentRecap;
   bool get isRecapLoading => _isRecapLoading;
+
+  TournamentDetail? get selectedTournamentDetail => _selectedTournamentDetail;
+  bool get isDetailLoading => _isDetailLoading;
+  String? get detailErrorMessage => _detailErrorMessage;
 
   Future<void> fetchTournaments({bool silent = false}) async {
     if (!silent) {
@@ -446,5 +455,48 @@ class TournamentProvider with ChangeNotifier {
       _isRecapLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<TournamentDetail?> fetchTournamentDetailsById(String tournamentId) async {
+    _isDetailLoading = true;
+    _selectedTournamentDetail = null;
+    _detailErrorMessage = null;
+    notifyListeners();
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('authToken');
+
+      final url = Uri.parse(
+        '${ApiConstants.kudoUrl}/api/tournament/getTournamentById?tournament_id=$tournamentId',
+      );
+
+      final response = await http.get(
+        url,
+        headers: {
+          if (token != null) 'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+      ).timeout(const Duration(seconds: 10));
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        if (data['data'] != null) {
+          _selectedTournamentDetail = TournamentDetail.fromJson(data['data']);
+          return _selectedTournamentDetail;
+        } else {
+          _detailErrorMessage = data['message'] ?? 'Tournament details not found';
+        }
+      } else {
+        _detailErrorMessage =
+            'Failed to load details. Status code: ${response.statusCode}';
+      }
+    } catch (e) {
+      _detailErrorMessage = 'Error fetching tournament details: $e';
+    } finally {
+      _isDetailLoading = false;
+      notifyListeners();
+    }
+    return null;
   }
 }
