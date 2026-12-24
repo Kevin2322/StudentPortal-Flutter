@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:stradia_ace/providers/student_provider.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:stradia_ace/utils/app_colors.dart';
 import 'package:stradia_ace/utils/api_constants.dart';
+import 'package:stradia_ace/utils/student_messages.dart';
 import 'package:stradia_ace/models/master.dart';
 import 'package:stradia_ace/models/student.dart';
 
@@ -36,6 +38,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final TextEditingController _dobController = TextEditingController();
   final TextEditingController _ageController = TextEditingController();
   final TextEditingController _aadharController = TextEditingController();
+  final TextEditingController _nsrsIdController = TextEditingController();
 
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _contactController = TextEditingController();
@@ -51,6 +54,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final TextEditingController _weightController = TextEditingController();
   final TextEditingController _clubAffiliationController =
       TextEditingController();
+  final TextEditingController _coachNameController = TextEditingController();
+  final TextEditingController _coachNumberController = TextEditingController();
   final TextEditingController _physicalIndexController =
       TextEditingController();
   final TextEditingController _identityDocNumberController =
@@ -62,6 +67,17 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       TextEditingController();
   final TextEditingController _medicalDocNumberController =
       TextEditingController();
+
+  // Live Aadhaar duplicate check
+  Timer? _aadhaarTimer;
+  String _checkedAadhaar = '';
+  bool _aadhaarDuplicate = false;
+
+  // What the Portal already saved, for a retry after Kudo failed
+  Map<String, dynamic>? _portalTable;
+  String? _portalPayload;
+  final Set<String> _portalDocuments = {};
+  bool _isSubmitting = false;
 
   String _selectedGender = 'Male';
   final List<String> _genders = ['Male', 'Female', 'Other'];
@@ -142,6 +158,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     if (widget.student != null) {
       _maxVisitedStep = _totalSteps - 1;
     }
+    _aadharController.addListener(_onAadhaarChanged);
     _heightController.addListener(_calculatePhysicalIndex);
     _weightController.addListener(_calculatePhysicalIndex);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -212,6 +229,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       }
       _ageController.text = s.age.toString();
       _aadharController.text = s.aadharNumber;
+      _nsrsIdController.text = s.nsrsId;
       _emailController.text = s.email;
       _contactController.text = s.contactNumber;
       _addressController.text = s.address;
@@ -222,6 +240,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       _heightController.text = s.height;
       _weightController.text = s.weight;
       _clubAffiliationController.text = s.clubAffiliation;
+      _coachNameController.text = s.coachName;
+      _coachNumberController.text = s.coachNumber;
       _physicalIndexController.text = s.physicalIndex;
 
       // Populate Documents
@@ -302,6 +322,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
   @override
   void dispose() {
+    _aadhaarTimer?.cancel();
     _heightController.removeListener(_calculatePhysicalIndex);
     _weightController.removeListener(_calculatePhysicalIndex);
     _pageController.dispose();
@@ -309,6 +330,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     _dobController.dispose();
     _ageController.dispose();
     _aadharController.dispose();
+    _nsrsIdController.dispose();
     _emailController.dispose();
     _contactController.dispose();
     _addressController.dispose();
@@ -319,6 +341,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     _heightController.dispose();
     _weightController.dispose();
     _clubAffiliationController.dispose();
+    _coachNameController.dispose();
+    _coachNumberController.dispose();
     _physicalIndexController.dispose();
     _identityDocNumberController.dispose();
     _otherDocNameController.dispose();
@@ -339,6 +363,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       );
       return;
     }
+
+    if (_blockedByAadhaar()) return;
 
     if (widget.student == null &&
         targetStep > _currentStep + 1 &&
@@ -587,6 +613,18 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   */
 
   Future<void> _submitRegistration() async {
+    if (_isSubmitting) return;
+    _isSubmitting = true;
+    try {
+      await _validateAndSave();
+    } finally {
+      _isSubmitting = false;
+    }
+  }
+
+  Future<void> _validateAndSave() async {
+    if (_blockedByAadhaar()) return;
+
     for (int i = 0; i < _totalSteps; i++) {
       final formState = _formKeys[i].currentState;
       if (formState != null && !formState.validate()) {
@@ -637,6 +675,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       "pincode": int.tryParse(_pincodeController.text) ?? 0,
       "address": _addressController.text,
       "aadhar_number": _aadharController.text,
+      "nsrs_id": _nsrsIdController.text,
       "email": _emailController.text,
       "contact_number": _contactController.text,
       "is_fee_paid": false,
@@ -729,75 +768,168 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       context,
       listen: false,
     );
+    final bool isEdit = widget.student != null;
 
-    if (widget.student != null) {
-      // Edit Mode
-      final response = await studentProvider.updateStudent(
-        widget.student!.id,
-        studentData,
+    // 1. Portal
+    final table = await _saveToPortal(studentProvider, studentData);
+    if (table == null) {
+      _showSaveError(
+        isEdit ? 'Profile not updated' : 'Registration not completed',
+        studentProvider.errorMessage ?? StudentMessages.tryAgain,
       );
-      if (response != null && response['Table'] != null) {
-        // Synchronize with Kudo using enriched data from portal response
-        await studentProvider.updateStudentKudo(
-          widget.student!.id,
-          response['Table'],
-        );
-
-        // Load Student Details after synchronization
-        await studentProvider.fetchStudentDetails();
-
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Profile updated successfully!'),
-              backgroundColor: AppColors.success,
-            ),
-          );
-          Navigator.of(context).pop();
-        }
-      } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(studentProvider.errorMessage ?? 'Update failed'),
-              backgroundColor: AppColors.error,
-            ),
-          );
-        }
-      }
-    } else {
-      // Registration Mode
-      final response = await studentProvider.createStudent(studentData);
-
-      if (response != null && response['Table'] != null) {
-        // Send the enriched student data (with S3 URLs, UUID, etc.) to Kudo
-        await studentProvider.createStudentKudo(response['Table']);
-
-        // Load Student Details after synchronization
-        await studentProvider.fetchStudentDetails();
-
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Registration completed successfully!'),
-              backgroundColor: AppColors.success,
-            ),
-          );
-          Navigator.of(context).pop();
-        }
-      } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                studentProvider.errorMessage ?? 'Registration failed',
-              ),
-              backgroundColor: AppColors.error,
-            ),
-          );
-        }
-      }
+      return;
     }
+
+    // 2. Kudo, using the enriched Portal data (S3 URLs, UUID, etc.).
+    // Coach details are saved only in Kudo, so they are added here.
+    final Map<String, dynamic> kudoData = {
+      ...table,
+      "coach_name": _coachNameController.text.trim(),
+      "coach_number": _coachNumberController.text.trim(),
+    };
+    final kudoResponse = isEdit
+        ? await studentProvider.updateStudentKudo(widget.student!.id, kudoData)
+        : await studentProvider.createStudentKudo(kudoData);
+    if (kudoResponse == null) {
+      _showSaveError(
+        isEdit ? 'Profile not updated' : 'Registration not completed',
+        '${studentProvider.errorMessage ?? StudentMessages.tryAgain}\n\n'
+        'Your details are still filled in here. Please do not close this '
+        'screen, and tap SUBMIT again.',
+      );
+      return;
+    }
+
+    // Load Student Details after synchronization
+    await studentProvider.fetchStudentDetails();
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isEdit
+                ? 'Profile updated successfully!'
+                : 'Registration completed successfully!',
+          ),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      Navigator.of(context).pop();
+    }
+  }
+
+  /// Saves to the Portal and returns its student record, or null on failure.
+  ///
+  /// When the Portal save worked but Kudo failed, the student taps SUBMIT again.
+  /// The Portal must then not create the student (or upload the same documents)
+  /// a second time, so what it already has is remembered in [_portalTable].
+  Future<Map<String, dynamic>?> _saveToPortal(
+    StudentProvider provider,
+    Map<String, dynamic> data,
+  ) async {
+    final String payload = jsonEncode(data);
+    final Map<String, dynamic>? saved = _portalTable;
+    if (saved != null && payload == _portalPayload) return saved;
+
+    final List<Map<String, dynamic>> documents =
+        List<Map<String, dynamic>>.from(data["StudentDocuments"] ?? const []);
+    final List<Map<String, dynamic>> unsent = documents
+        .where((d) => !_portalDocuments.contains(jsonEncode(d)))
+        .toList();
+    final Map<String, dynamic> body = Map.of(data)..remove("StudentDocuments");
+    if (unsent.isNotEmpty) body["StudentDocuments"] = unsent;
+
+    final int? id = widget.student?.id ?? saved?['id'];
+    final response = id == null
+        ? await provider.createStudent(body)
+        : await provider.updateStudent(id, body);
+    final table = response?['Table'];
+    if (table is! Map<String, dynamic>) return null;
+
+    // An update without new documents answers without any documents.
+    if (table['StudentDocuments'] == null &&
+        saved?['StudentDocuments'] != null) {
+      table['StudentDocuments'] = saved!['StudentDocuments'];
+    }
+    _portalTable = table;
+    _portalPayload = payload;
+    _portalDocuments.addAll(documents.map(jsonEncode));
+    return table;
+  }
+
+  void _showSaveError(String title, String message) {
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        icon: const Icon(Icons.error_outline, color: AppColors.error, size: 36),
+        title: Text(
+          title,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: AppColors.textDark,
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        content: Text(
+          message,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: AppColors.textDark, fontSize: 14),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _aadhaarDigits(String value) =>
+      value.replaceAll(RegExp(r'[^0-9]'), '');
+
+  /// Same rule as the web form: once 12 digits are typed, check whether another
+  /// player already has this Aadhaar. Not checked while unchanged on edit.
+  void _onAadhaarChanged() {
+    final digits = _aadhaarDigits(_aadharController.text);
+    if (digits == _checkedAadhaar) return; // only the cursor moved
+    _checkedAadhaar = digits;
+    _aadhaarTimer?.cancel();
+    if (_aadhaarDuplicate) setState(() => _aadhaarDuplicate = false);
+
+    // Old records may have lost their leading zeros.
+    String key(String v) => v.replaceFirst(RegExp(r'^0+'), '');
+    final savedDigits = _aadhaarDigits(widget.student?.aadharNumber ?? '');
+    if (digits.length != 12 || key(digits) == key(savedDigits)) return;
+
+    _aadhaarTimer = Timer(const Duration(milliseconds: 400), () async {
+      final provider = Provider.of<StudentProvider>(context, listen: false);
+      final exists = await provider.isAadhaarRegistered(digits);
+      if (!mounted || digits != _checkedAadhaar) return; // changed meanwhile
+      if (exists) setState(() => _aadhaarDuplicate = true);
+    });
+  }
+
+  /// Sends the student back to the Aadhaar field when it is a duplicate.
+  bool _blockedByAadhaar() {
+    if (!_aadhaarDuplicate) return false;
+    if (_currentStep != 0) {
+      _pageController.animateToPage(
+        0,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeInOut,
+      );
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(StudentMessages.aadhaarTaken),
+        backgroundColor: AppColors.error,
+      ),
+    );
+    return true;
   }
 
   @override
@@ -924,6 +1056,42 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                               },
                             ),
                             isRequired: false,
+                          ),
+                          if (_aadhaarDuplicate)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 6),
+                              child: Text(
+                                StudentMessages.aadhaarTaken,
+                                style: TextStyle(
+                                  color: AppColors.error,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          const SizedBox(height: 16),
+                          _buildFieldLabelWrapper(
+                            'NSRS ID',
+                            _buildModernTextField(
+                              _nsrsIdController,
+                              'e.g. KDAA000F06',
+                              icon: Icons.badge_outlined,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(
+                                  RegExp('[a-zA-Z0-9]'),
+                                ),
+                                LengthLimitingTextInputFormatter(10),
+                                _UpperCaseFormatter(),
+                              ],
+                              validator: (v) {
+                                if (v == null || v.isEmpty) return 'Required';
+                                if (v.length != 10) {
+                                  return 'Enter 10 characters';
+                                }
+                                return null;
+                              },
+                            ),
+                            isRequired: true,
                           ),
                         ],
                       ),
@@ -1257,6 +1425,42 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                               _clubAffiliationController,
                               'Club Name',
                             ),
+                          ),
+                          const SizedBox(height: 16),
+                          _buildFieldLabelWrapper(
+                            'COACH NAME',
+                            _buildModernTextField(
+                              _coachNameController,
+                              'Full Name',
+                              validator: (_) =>
+                                  _coachNameController.text.trim().isEmpty
+                                  ? 'Required'
+                                  : null,
+                            ),
+                            isRequired: true,
+                          ),
+                          const SizedBox(height: 16),
+                          _buildFieldLabelWrapper(
+                            'COACH NUMBER',
+                            _buildModernTextField(
+                              _coachNumberController,
+                              '9876543210',
+                              keyboardType: TextInputType.phone,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(10),
+                              ],
+                              validator: (_) {
+                                final v = _coachNumberController.text;
+                                if (v.isEmpty) return 'Required';
+                                if (v.length < 10) return 'Enter 10 digits';
+                                if (!RegExp(r'^[6-9]').hasMatch(v)) {
+                                  return 'Enter valid mobile no';
+                                }
+                                return null;
+                              },
+                            ),
+                            isRequired: true,
                           ),
                         ],
                       ),
@@ -3664,6 +3868,16 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         }
       });
     }
+  }
+}
+
+class _UpperCaseFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    return newValue.copyWith(text: newValue.text.toUpperCase());
   }
 }
 

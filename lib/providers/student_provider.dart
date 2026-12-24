@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -6,6 +7,7 @@ import 'package:stradia_ace/models/student.dart';
 import 'package:stradia_ace/models/master.dart';
 import 'package:stradia_ace/models/student_stats.dart';
 import 'package:stradia_ace/utils/api_constants.dart';
+import 'package:stradia_ace/utils/student_messages.dart';
 
 class StudentProvider extends ChangeNotifier {
   Student? _student;
@@ -152,7 +154,13 @@ class StudentProvider extends ChangeNotifier {
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        _student = Student.fromJson(data);
+        final previous = _student;
+        final loaded = Student.fromJson(data);
+        if (previous != null && previous.id == loaded.id) {
+          loaded.coachName = previous.coachName;
+          loaded.coachNumber = previous.coachNumber;
+        }
+        _student = loaded;
       } else {
         _errorMessage = 'Failed to load student details';
       }
@@ -162,6 +170,85 @@ class StudentProvider extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     }
+
+    await _fetchCoachDetails();
+  }
+
+  /// Coach name / number live only in Kudo. If this fails the profile still
+  /// works, just without the coach details.
+  Future<void> _fetchCoachDetails() async {
+    final current = _student;
+    if (current == null || current.id == 0) return;
+    final kudo = await _fetchKudoStudent(current.id);
+    if (kudo == null) return;
+    current.coachName = (kudo['coach_name'] ?? '').toString();
+    current.coachNumber = (kudo['coach_number'] ?? '').toString();
+    notifyListeners();
+  }
+
+  Future<Map<String, dynamic>?> _fetchKudoStudent(dynamic studentId) async {
+    try {
+      final response = await http
+          .get(
+            Uri.parse(
+              '${ApiConstants.kudoUrl}/api/students/get-data/$studentId',
+            ),
+          )
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200) return null;
+      final data = jsonDecode(response.body)['data'];
+      return data is Map<String, dynamic> ? data : null;
+    } catch (e) {
+      debugPrint('Kudo student fetch failed: $e');
+      return null;
+    }
+  }
+
+  /// true when another player already has this Aadhaar (same public check as the
+  /// web form). On any error it returns false so the form is not blocked; the
+  /// server still rejects a duplicate on save.
+  Future<bool> isAadhaarRegistered(String aadhaarDigits) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse(
+              '${ApiConstants.kudoUrl}/api/students/check-aadhaar-public',
+            ),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'aadhar_number': aadhaarDigits}),
+          )
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200 && response.statusCode != 201) {
+        return false;
+      }
+      return jsonDecode(response.body)['exists'] == true;
+    } catch (e) {
+      debugPrint('Aadhaar check failed: $e');
+      return false;
+    }
+  }
+
+  String _failureMessage(http.Response response) {
+    dynamic message;
+    int status = response.statusCode;
+    try {
+      final body = jsonDecode(response.body);
+      if (body is Map) {
+        message = body['message'];
+        if (body['statusCode'] is int) status = body['statusCode'];
+      }
+    } catch (_) {
+      // Not JSON (e.g. a gateway error page): the status code is enough.
+    }
+    debugPrint('Student save failed ($status): $message');
+    return StudentMessages.fromServer(status, message);
+  }
+
+  String _exceptionMessage(Object e) {
+    debugPrint('Student save failed: $e');
+    return e is http.ClientException || e is TimeoutException
+        ? StudentMessages.noConnection
+        : StudentMessages.tryAgain;
   }
 
   Future<Map<String, dynamic>?> createStudent(
@@ -178,15 +265,14 @@ class StudentProvider extends ChangeNotifier {
         body: jsonEncode(studentData),
       );
 
-      final data = jsonDecode(response.body);
       if (response.statusCode == 201 || response.statusCode == 200) {
-        return data; // Return the entire response map
+        return jsonDecode(response.body); // Return the entire response map
       } else {
-        _errorMessage = data['message'] ?? 'Failed to create student';
+        _errorMessage = _failureMessage(response);
         return null;
       }
     } catch (e) {
-      _errorMessage = 'Error: $e';
+      _errorMessage = _exceptionMessage(e);
       return null;
     } finally {
       _isLoading = false;
@@ -210,20 +296,39 @@ class StudentProvider extends ChangeNotifier {
         body: jsonEncode(studentData),
       );
 
-      final data = jsonDecode(response.body);
       if (response.statusCode == 201 || response.statusCode == 200) {
-        return data; // Return the entire response map
-      } else {
-        _errorMessage = data['message'] ?? 'Failed to create student in Kudo';
-        return null;
+        final data = jsonDecode(response.body);
+        // Kudo answers 201 without a Table when it did not create the student.
+        if (data is Map<String, dynamic> && data['Table'] != null) return data;
       }
+      final saved = await _alreadySavedInKudo(studentData);
+      if (saved != null) return saved;
+      _errorMessage = _failureMessage(response);
+      return null;
     } catch (e) {
-      _errorMessage = 'Error: $e';
+      final saved = await _alreadySavedInKudo(studentData);
+      if (saved != null) return saved;
+      _errorMessage = _exceptionMessage(e);
       return null;
     } finally {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  /// An earlier attempt may have reached Kudo even though its answer was lost
+  /// (network drop). Then this very student is already there: not a failure.
+  Future<Map<String, dynamic>?> _alreadySavedInKudo(
+    Map<String, dynamic> studentData,
+  ) async {
+    String digits(dynamic v) =>
+        (v ?? '').toString().replaceAll(RegExp(r'[^0-9]'), '');
+    final kudo = await _fetchKudoStudent(studentData['id']);
+    if (kudo == null) return null;
+    final aadhaar = digits(studentData['aadhar_number']);
+    return aadhaar.isNotEmpty && digits(kudo['aadhar_number']) == aadhaar
+        ? {'Table': kudo}
+        : null;
   }
 
   Future<void> fetchStudentStats() async {
@@ -292,12 +397,11 @@ class StudentProvider extends ChangeNotifier {
         final data = jsonDecode(response.body);
         return data;
       } else {
-        final data = jsonDecode(response.body);
-        _errorMessage = data['message'] ?? 'Failed to update student';
+        _errorMessage = _failureMessage(response);
         return null;
       }
     } catch (e) {
-      _errorMessage = 'Error: $e';
+      _errorMessage = _exceptionMessage(e);
       return null;
     } finally {
       _isLoading = false;
@@ -325,15 +429,14 @@ class StudentProvider extends ChangeNotifier {
         body: jsonEncode(studentData),
       );
 
-      final data = jsonDecode(response.body);
       if (response.statusCode == 200) {
-        return data;
+        return jsonDecode(response.body);
       } else {
-        _errorMessage = data['message'] ?? 'Failed to update student in Kudo';
+        _errorMessage = _failureMessage(response);
         return null;
       }
     } catch (e) {
-      _errorMessage = 'Error: $e';
+      _errorMessage = _exceptionMessage(e);
       return null;
     } finally {
       _isLoading = false;
