@@ -49,6 +49,7 @@ class Student {
   final String pincode;
   final String address;
   final String aadharNumber;
+  final String nsrsId;
   final String email;
   final String contactNumber;
   final String studentProfileImage;
@@ -61,6 +62,11 @@ class Student {
   final String uuid;
   final String applicationStatus;
   final List<StudentDocument> documents;
+
+  // Saved only in Kudo (the Portal has no coach fields), so they are filled in
+  // after the student is loaded. See StudentProvider.fetchStudentDetails.
+  String coachName;
+  String coachNumber;
 
   Student({
     required this.id,
@@ -81,6 +87,7 @@ class Student {
     required this.pincode,
     required this.address,
     required this.aadharNumber,
+    required this.nsrsId,
     required this.email,
     required this.contactNumber,
     required this.studentProfileImage,
@@ -93,6 +100,8 @@ class Student {
     required this.uuid,
     required this.applicationStatus,
     this.documents = const [],
+    this.coachName = '',
+    this.coachNumber = '',
   });
 
   factory Student.fromJson(Map<String, dynamic> json) {
@@ -119,6 +128,7 @@ class Student {
       pincode: json['pincode'] ?? '',
       address: json['address'] ?? '',
       aadharNumber: json['aadhar_number'] ?? '',
+      nsrsId: json['nsrs_id'] ?? '',
       email: json['email'] ?? '',
       contactNumber: json['contact_number'] ?? '',
       studentProfileImage: (json['student_profile_image'] ?? '').isNotEmpty

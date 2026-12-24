@@ -133,6 +133,12 @@ class ProfileTab extends StatelessWidget {
                               currentStudent.aadharNumber,
                               scaleFactor,
                             ),
+                            _buildDetailRow(
+                              Icons.badge_outlined,
+                              'NSRS ID',
+                              currentStudent.nsrsId,
+                              scaleFactor,
+                            ),
                           ], scaleFactor),
 
                           // 02 / REACH
@@ -219,6 +225,18 @@ class ProfileTab extends StatelessWidget {
                               Icons.groups_rounded,
                               'CLUB AFFILIATION',
                               currentStudent.clubAffiliation,
+                              scaleFactor,
+                            ),
+                            _buildDetailRow(
+                              Icons.sports_martial_arts_rounded,
+                              'COACH NAME',
+                              currentStudent.coachName,
+                              scaleFactor,
+                            ),
+                            _buildDetailRow(
+                              Icons.phone_rounded,
+                              'COACH NUMBER',
+                              currentStudent.coachNumber,
                               scaleFactor,
                             ),
                             _buildDetailRow(
